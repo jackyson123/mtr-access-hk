@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>港鐵無障礙出行王</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC",sans-serif;background:#f4f7f5;color:#14342b;font-size:19px}
+header{background:#007a5e;color:#fff;padding:22px 18px}h1{margin:0;font-size:30px}header p{margin:6px 0 0;opacity:.92}
+main{max-width:760px;margin:auto;padding:16px}.card{background:#fff;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 2px 10px #0001}
+label{font-weight:700;display:block;margin:12px 0 6px}select,input{width:100%;font-size:21px;padding:14px;border:2px solid #9db8ae;border-radius:12px;background:#fff}
+button{font-size:20px;font-weight:700;padding:15px 18px;border:0;border-radius:14px;background:#007a5e;color:#fff;cursor:pointer;margin:8px 6px 0 0;min-height:56px}
+button.secondary{background:#e3efe9;color:#14532d}button.warn{background:#b91c1c}
+.badge{display:inline-block;background:#e3efe9;border-radius:999px;padding:4px 12px;margin:3px;font-size:16px;font-weight:700}
+.fac{padding:10px 0;border-bottom:1px solid #e5e7eb}.exit{color:#b45309;font-weight:700}
+.step{font-size:21px;padding:12px;border-left:6px solid #007a5e;background:#f0f7f3;border-radius:10px;margin:10px 0}
+.small{font-size:16px;color:#52665e}.big{font-size:24px}body.large{font-size:24px}body.large select,body.large button{font-size:25px}
+a{color:#007a5e;font-weight:700}
+</style></head><body>
+<header><h1>♿ 港鐵無障礙出行王</h1><p>升降機出口・無障礙洗手間・轉車路線，大掣大字，廣東話朗讀</p></header>
+<main>
+<div class="card">
+<button class="secondary" onclick="document.body.classList.toggle('large');save()">🔠 大字模式</button>
+<button class="secondary" onclick="speak(lastText)">🔊 朗讀結果</button>
+</div>
+<div class="card"><h2>🚇 站對站路線</h2>
+<label>起點站</label><select id="from"></select>
+<label>終點站</label><select id="to"></select>
+<button onclick="route()">查路線</button>
+<button class="secondary" onclick="fav()">⭐ 收藏呢條路線</button>
+<div id="routeOut"></div><div id="favs"></div>
+</div>
+<div class="card"><h2>🔍 查車站設施</h2>
+<input id="q" placeholder="輸入站名，例如：屯門" oninput="search()">
+<div id="stationOut"></div>
+</div>
+<div class="card"><h2>ℹ️ 資料來源</h2>
+<p class="small">資料來自港鐵開放數據（DATA.GOV.HK），更新日期：<span id="upd"></span>。設施會變，出發前請再向車站確認。升降機維修狀態以港鐵公布為準，熱線 <a href="tel:28818888">2881 8888</a>。查唔到嘅資料會寫「官方未公布」，唔會作數。</p>
+<p class="small">發現資料有錯？可以去 GitHub 開 Issue 更正（眾包維護）。</p>
+<button class="warn" onclick="if(confirm('清除收藏同設定？')){localStorage.removeItem(KEY);location.reload()}">清除收藏</button>
+</div>
+</main>
+<script>
+const DATA=__DATA__;
+const KEY='mtr-access-v1';let lastText='未有結果';
+const byId={};DATA.stations.forEach(s=>byId[s.id]=s);
+const lineName={AEL:'機場快綫',TCL:'東涌綫',TML:'屯馬綫',EAL:'東鐵綫',SIL:'南港島綫',TKL:'將軍澳綫',KTL:'觀塘綫',ISL:'港島綫',TWL:'荃灣綫',DRL:'迪士尼綫'};
+function opts(id){const el=document.getElementById(id);DATA.stations.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.zh+'（'+s.lines.map(l=>lineName[l]||l).join('、')+'）';el.appendChild(o)})}
+opts('from');opts('to');
+document.getElementById('upd').textContent=DATA.updated;
+function accessSummary(s){
+ const aj=s.facilities.filter(f=>f.code.startsWith('AJ'));
+ if(!aj.length)return '出入口設施：官方未公布';
+ return aj.map(f=>f.zh+(f.exit?'（'+f.exit+'）':'')).join('；');
+}
+function stationCard(s){
+ const groups={};s.facilities.forEach(f=>{(groups[f.cat]=groups[f.cat]||[]).push(f)});
+ let h='<h3 class="big">'+s.zh+'站</h3>'+s.lines.map(l=>'<span class="badge">'+(lineName[l]||l)+'</span>').join('');
+ for(const g in groups){h+='<h4>'+g+'</h4>'+groups[g].map(f=>'<div class="fac">✅ '+f.zh+(f.exit?' <span class="exit">'+f.exit+'</span>':'')+'</div>').join('')}
+ if(!s.facilities.length)h+='<p>官方未公布設施資料。</p>';
+ return h;
+}
+function search(){
+ const q=document.getElementById('q').value.trim();const out=document.getElementById('stationOut');
+ if(!q){out.innerHTML='';return}
+ const hits=DATA.stations.filter(s=>s.zh.includes(q)||s.en.toLowerCase().includes(q.toLowerCase())).slice(0,5);
+ out.innerHTML=hits.length?hits.map(stationCard).join('<hr>'):'<p>搵唔到呢個站。</p>';
+ if(hits.length)lastText=hits[0].zh+'站。'+accessSummary(hits[0]);
+}
+function route(){
+ const a=document.getElementById('from').value,b=document.getElementById('to').value;
+ const adj={};DATA.edges.forEach(([x,y,l])=>{(adj[x]=adj[x]||[]).push([y,l]);(adj[y]=adj[y]||[]).push([x,l])});
+ const prev={[a]:null},lineOf={},q=[a];
+ while(q.length){const cur=q.shift();if(cur===b)break;for(const [n,l] of (adj[cur]||[])){if(!(n in prev)){prev[n]=cur;lineOf[n]=l;q.push(n)}}}
+ const out=document.getElementById('routeOut');
+ if(!(b in prev)){out.innerHTML='<p>搵唔到路線。</p>';return}
+ const path=[];let cur=b;while(cur){path.unshift(cur);cur=prev[cur]}
+ let transfers=0,lastLine=null;const legs=[];
+ for(let i=1;i<path.length;i++){const l=lineOf[path[i]];if(l!==lastLine){if(lastLine)transfers++;legs.push({line:l,from:path[i-1],to:path[i],stops:1});lastLine=l}else{legs[legs.length-1].to=path[i];legs[legs.length-1].stops++}}
+ let h='<p class="big">共 '+(path.length-1)+' 個站，轉車 '+transfers+' 次</p>';
+ legs.forEach((leg,i)=>{
+   h+='<div class="step">'+(i+1)+'. 乘搭'+(lineName[leg.line]||leg.line)+'：'+byId[leg.from].zh+' → '+byId[leg.to].zh+'（'+leg.stops+' 個站）</div>';
+   if(i<legs.length-1)h+='<p>🔄 喺'+byId[leg.to].zh+'站轉車。'+accessSummary(byId[leg.to])+'</p>';
+ });
+ h+='<p>🏁 到達'+byId[b].zh+'站。'+accessSummary(byId[b])+'</p>';
+ const toilet=byId[b].facilities.filter(f=>f.zh.includes('無障礙洗手間'));
+ h+='<p>🚻 終點站無障礙洗手間：'+(toilet.length?toilet.map(f=>f.zh).join('、'):'官方未公布')+'</p>';
+ out.innerHTML=h;
+ lastText='由'+byId[a].zh+'去'+byId[b].zh+'，共'+(path.length-1)+'個站，轉車'+transfers+'次。'+legs.map(l=>'乘搭'+(lineName[l.line]||l.line)+'去'+byId[l.to].zh).join('，')+'。';
+ save();
+}
+function speak(t){const u=new SpeechSynthesisUtterance(t);u.lang='zh-HK';speechSynthesis.cancel();speechSynthesis.speak(u)}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}}
+function save(){const s=load();s.from=document.getElementById('from').value;s.to=document.getElementById('to').value;s.large=document.body.classList.contains('large');localStorage.setItem(KEY,JSON.stringify(s));renderFavs()}
+function fav(){const s=load();s.favs=s.favs||[];const item=[document.getElementById('from').value,document.getElementById('to').value];
+ if(!s.favs.some(f=>f[0]===item[0]&&f[1]===item[1]))s.favs.push(item);
+ localStorage.setItem(KEY,JSON.stringify(s));renderFavs();alert('收藏咗！')}
+function renderFavs(){const s=load();const el=document.getElementById('favs');
+ el.innerHTML=(s.favs||[]).map(f=>'<button class="secondary" onclick="document.getElementById(\'from\').value=\''+f[0]+'\';document.getElementById(\'to\').value=\''+f[1]+'\';route()">⭐ '+byId[f[0]].zh+' → '+byId[f[1]].zh+'</button>').join('')}
+(function init(){const s=load();
+ const tuen=DATA.stations.find(x=>x.zh==='屯門'),adm=DATA.stations.find(x=>x.zh==='金鐘');
+ document.getElementById('from').value=s.from||(tuen&&tuen.id);
+ document.getElementById('to').value=s.to||(adm&&adm.id);
+ if(s.large)document.body.classList.add('large');
+ renderFavs();route();
+})();
+</script></body></html>
