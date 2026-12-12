@@ -16,6 +16,8 @@ jobs:
           for f in barrier_free_facilities.csv mtr_lines_and_stations.csv barrier_free_facility_category.csv; do
             curl -sL -o data/$f https://opendata.mtr.com.hk/data/$f
           done
+      - name: Fetch lift maintenance notices
+        run: python3 scripts/fetch_lift_works.py || echo "lift fetch failed, keep previous"
       - name: Rebuild data.json and index.html
         run: python3 scripts/build.py
       - name: Commit if changed
