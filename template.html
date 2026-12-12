@@ -15,12 +15,7 @@ a{color:#007a5e;font-weight:700}
 </style></head><body>
 <header><h1>♿ 港鐵無障礙出行王</h1><p>升降機出口・無障礙洗手間・轉車路線，大掣大字，廣東話朗讀</p></header>
 <main>
-<div class="card" style="border:3px solid #b91c1c"><h2>⚠️ 升降機維修警告</h2>
-<p>以下升降機維修期間停用（港鐵官方公布，2026-12-12 查閱，預計 2027 年第一季完成）：</p>
-<p>🔴 <b>迪士尼站</b>：大堂 ↔ 月台升降機停用。需要協助請打 <a href="tel:29836809">2983 6809</a></p>
-<p>🔴 <b>油塘站</b>：B2 出口 ↔ 地面升降機停用。需要協助請打 <a href="tel:29273110">2927 3110</a></p>
-<p class="small">最新狀態以<a href="https://www.mtr.com.hk/en/customer/services/lift_replacement.html" target="_blank" rel="noopener">港鐵升降機維修公布</a>為準；出發前請再向車站確認。</p>
-</div>
+<div id="liftCard"></div>
 <div class="card">
 <button class="secondary" onclick="document.body.classList.toggle('large');save()">🔠 大字模式</button>
 <button class="secondary" onclick="speak(lastText)">🔊 朗讀結果</button>
@@ -47,8 +42,7 @@ const DATA=__DATA__;
 const KEY='mtr-access-v1';let lastText='未有結果';
 const byId={};DATA.stations.forEach(s=>byId[s.id]=s);
 const lineName={AEL:'機場快綫',TCL:'東涌綫',TML:'屯馬綫',EAL:'東鐵綫',SIL:'南港島綫',TKL:'將軍澳綫',KTL:'觀塘綫',ISL:'港島綫',TWL:'荃灣綫',DRL:'迪士尼綫'};
-// 港鐵官方升降機維修公布，2026-12-12 查閱；預計 2027 年第一季完成
-const LIFT_WORKS={'迪士尼':{desc:'大堂 ↔ 月台升降機停用',tel:'29836809',telText:'2983 6809'},'油塘':{desc:'B2 出口 ↔ 地面升降機停用',tel:'29273110',telText:'2927 3110'}};
+const LIFT_WORKS=__LIFT_WORKS__;const LIFT_UPDATED='__LIFT_UPDATED__';
 function liftWarn(s){const w=LIFT_WORKS[s.zh];return w?'<p style="color:#b91c1c;font-weight:700">⚠️ '+s.zh+'站：'+w.desc+'（預計 2027 年第一季完成）。需要協助請打 <a href="tel:'+w.tel+'">'+w.telText+'</a></p>':''}
 function opts(id){const el=document.getElementById(id);DATA.stations.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.zh+'（'+s.lines.map(l=>lineName[l]||l).join('、')+'）';el.appendChild(o)})}
 opts('from');opts('to');
@@ -58,6 +52,7 @@ function accessSummary(s){
  if(!aj.length)return '出入口設施：官方未公布';
  return aj.map(f=>f.zh+(f.exit?'（'+f.exit+'）':'')).join('；');
 }
+function renderLiftCard(){const names=Object.keys(LIFT_WORKS);const el=document.getElementById('liftCard');if(!names.length){el.innerHTML='';return}el.innerHTML='<div class="card" style="border:3px solid #b91c1c"><h2>⚠️ 升降機維修警告</h2><p>以下升降機維修期間停用（港鐵官方公布，'+LIFT_UPDATED+' 更新，每日自動檢查）：</p>'+names.map(n=>{const w=LIFT_WORKS[n];return '<p>🔴 <b>'+n+'站</b>：'+w.desc+(w.done?'（預計 '+w.done+' 完成）':'')+'。需要協助請打 <a href="tel:'+w.tel+'">'+w.telText+'</a></p>'}).join('')+'<p class="small">最新狀態以<a href="https://www.mtr.com.hk/en/customer/services/lift_replacement.html" target="_blank" rel="noopener">港鐵升降機維修公布</a>為準；出發前請再向車站確認。</p></div>'}
 function stationCard(s){
  const groups={};s.facilities.forEach(f=>{(groups[f.cat]=groups[f.cat]||[]).push(f)});
  let h='<h3 class="big">'+s.zh+'站</h3>'+s.lines.map(l=>'<span class="badge">'+(lineName[l]||l)+'</span>').join('')+liftWarn(s);
@@ -107,6 +102,6 @@ function renderFavs(){const s=load();const el=document.getElementById('favs');
  document.getElementById('from').value=s.from||(tuen&&tuen.id);
  document.getElementById('to').value=s.to||(adm&&adm.id);
  if(s.large)document.body.classList.add('large');
- renderFavs();route();
+ renderLiftCard();renderFavs();route();
 })();
 </script></body></html>
