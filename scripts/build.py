@@ -20,5 +20,11 @@ for r in fac:
         stations[r['Station_No']]["facilities"].append({"code":r['Key'],"zh":c.get('Facility_Zh',''),"cat":c.get('Category_Zh',''),"exit":r['AJTextZh']})
 data={"stations":sorted(stations.values(),key=lambda x:x['zh']),"edges":[list(e) for e in edges],"updated":datetime.date.today().isoformat(),"source":"港鐵開放數據 DATA.GOV.HK"}
 json.dump(data,open('data.json','w'),ensure_ascii=False)
-open('index.html','w').write(open('template.html').read().replace('__DATA__',json.dumps(data,ensure_ascii=False)))
+try:
+    lift=json.load(open('lift-works.json'))
+except Exception:
+    lift={}
+html=open('template.html').read().replace('__DATA__',json.dumps(data,ensure_ascii=False))
+html=html.replace('__LIFT_WORKS__',json.dumps(lift,ensure_ascii=False)).replace('__LIFT_UPDATED__',data['updated'])
+open('index.html','w').write(html)
 print(len(data['stations']),'stations')
