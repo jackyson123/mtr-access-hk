@@ -42,8 +42,39 @@ const DATA={"stations": [{"id": "", "zh": "", "en": "", "lines": [""], "faciliti
 const KEY='mtr-access-v1';let lastText='未有結果';
 const byId={};DATA.stations.forEach(s=>byId[s.id]=s);
 const lineName={AEL:'機場快綫',TCL:'東涌綫',TML:'屯馬綫',EAL:'東鐵綫',SIL:'南港島綫',TKL:'將軍澳綫',KTL:'觀塘綫',ISL:'港島綫',TWL:'荃灣綫',DRL:'迪士尼綫'};
-const LIFT_WORKS={"迪士尼": {"desc": "大堂 ↔ 月台升降機停用", "done": "2027 年第一季", "tel": "29836809", "telText": "2983 6809"}, "油塘": {"desc": "B2 出口 ↔ 地面升降機停用", "done": "2027 年第一季", "tel": "29273110", "telText": "2927 3110"}};const LIFT_UPDATED='2026-12-18';
-function liftWarn(s){const w=LIFT_WORKS[s.zh];return w?'<p style="color:#b91c1c;font-weight:700">⚠️ '+s.zh+'站：'+w.desc+'（預計 2027 年第一季完成）。需要協助請打 <a href="tel:'+w.tel+'">'+w.telText+'</a></p>':''}
+let LIFT_WORKS={"迪士尼": {"desc": "大堂 ↔ 月台升降機停用", "done": "2027 年第一季", "tel": "29836809", "telText": "2983 6809"}, "油塘": {"desc": "B2 出口 ↔ 地面升降機停用", "done": "2027 年第一季", "tel": "29273110", "telText": "2927 3110"}};let LIFT_UPDATED='2026-12-18';let liftStatus='';
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function validLiftWorks(w){if(!w||typeof w!=='object'||Array.isArray(w))return false;return Object.entries(w).every(([n,x])=>n&&x&&typeof x.desc==='string'&&x.desc&&/^\d{8}$/.test(x.tel||'')&&typeof x.telText==='string'&&x.telText)}
+async function updateLiftWorks(){
+ const btn=document.getElementById('liftUpdateBtn');const st=document.getElementById('liftStatus');
+ if(btn){btn.disabled=true;btn.textContent='⏳ 更新緊…'}if(st)st.textContent='更新緊，請等一等…';
+ const stamp=Date.now();let works=null,mode='';
+ try{
+  const r=await fetch('api/lift-works?t='+stamp,{cache:'no-store',headers:{'Accept':'application/json'}});
+  if(!r.ok)throw new Error('api '+r.status);
+  const d=await r.json();if(!validLiftWorks(d.works))throw new Error('bad api data');
+  works=d.works;mode='api';
+ }catch(e1){
+  try{
+   const r=await fetch('lift-works.json?t='+stamp,{cache:'no-store',headers:{'Accept':'application/json'}});
+   if(!r.ok)throw new Error('file '+r.status);
+   const d=await r.json();if(!validLiftWorks(d))throw new Error('bad file data');
+   works=d;mode='file';
+  }catch(e2){
+   liftStatus='❌ 更新失敗，保留原本資料（'+LIFT_UPDATED+' 更新）。請檢查網絡再試，或睇下面港鐵公布連結。';
+   renderLiftCard();return;
+  }
+ }
+ LIFT_WORKS=works;
+ const now=new Date();const hh=String(now.getHours()).padStart(2,'0'),mm=String(now.getMinutes()).padStart(2,'0'),ss=String(now.getSeconds()).padStart(2,'0');
+ LIFT_UPDATED=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ const n=Object.keys(works).length;
+ liftStatus=mode==='api'
+  ?'✅ 已更新（'+hh+':'+mm+':'+ss+'，即時向港鐵官方公布抓取）：共 '+n+' 宗升降機維修警告。'
+  :'✅ 已重新載入最新發布版本（'+hh+':'+mm+':'+ss+'）：共 '+n+' 宗。即時抓取喺主站 mtr-access-hk.vercel.app 先用到。';
+ renderLiftCard();route();if(document.getElementById('q').value.trim())search();
+}
+function liftWarn(s){const w=LIFT_WORKS[s.zh];return w?'<p style="color:#b91c1c;font-weight:700">⚠️ '+esc(s.zh)+'站：'+esc(w.desc)+(w.done?'（預計 '+esc(w.done)+' 完成）':'')+'。需要協助請打 <a href="tel:'+esc(w.tel)+'">'+esc(w.telText)+'</a></p>':''}
 function opts(id){const el=document.getElementById(id);DATA.stations.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=s.zh+'（'+s.lines.map(l=>lineName[l]||l).join('、')+'）';el.appendChild(o)})}
 opts('from');opts('to');
 document.getElementById('upd').textContent=DATA.updated;
@@ -52,7 +83,16 @@ function accessSummary(s){
  if(!aj.length)return '出入口設施：官方未公布';
  return aj.map(f=>f.zh+(f.exit?'（'+f.exit+'）':'')).join('；');
 }
-function renderLiftCard(){const names=Object.keys(LIFT_WORKS);const el=document.getElementById('liftCard');if(!names.length){el.innerHTML='';return}el.innerHTML='<div class="card" style="border:3px solid #b91c1c"><h2>⚠️ 升降機維修警告</h2><p>以下升降機維修期間停用（港鐵官方公布，'+LIFT_UPDATED+' 更新，每日自動檢查）：</p>'+names.map(n=>{const w=LIFT_WORKS[n];return '<p>🔴 <b>'+n+'站</b>：'+w.desc+(w.done?'（預計 '+w.done+' 完成）':'')+'。需要協助請打 <a href="tel:'+w.tel+'">'+w.telText+'</a></p>'}).join('')+'<p class="small">最新狀態以<a href="https://www.mtr.com.hk/en/customer/services/lift_replacement.html" target="_blank" rel="noopener">港鐵升降機維修公布</a>為準；出發前請再向車站確認。</p></div>'}
+function renderLiftCard(){
+ const names=Object.keys(LIFT_WORKS);const el=document.getElementById('liftCard');
+ const list=names.length
+  ?'<p>以下升降機維修期間停用（港鐵官方公布，'+esc(LIFT_UPDATED)+' 更新）：</p>'+names.map(n=>{const w=LIFT_WORKS[n];return '<p>🔴 <b>'+esc(n)+'站</b>：'+esc(w.desc)+(w.done?'（預計 '+esc(w.done)+' 完成）':'')+'。需要協助請打 <a href="tel:'+esc(w.tel)+'">'+esc(w.telText)+'</a></p>'}).join('')
+  :'<p>暫時冇公布中嘅升降機維修停用警告。</p>';
+ el.innerHTML='<div class="card" style="border:3px solid #b91c1c"><h2>⚠️ 升降機維修警告</h2>'+list
+  +'<button id="liftUpdateBtn" type="button" onclick="updateLiftWorks()">🔄 立即更新升降機警告</button>'
+  +'<p class="small" id="liftStatus" aria-live="polite">'+esc(liftStatus||('㩒掣即時向港鐵官方公布更新，唔使等自動排程。資料日期：'+LIFT_UPDATED+'。'))+'</p>'
+  +'<p class="small">最新狀態以<a href="https://www.mtr.com.hk/en/customer/services/lift_replacement.html" target="_blank" rel="noopener">港鐵升降機維修公布</a>為準；出發前請再向車站確認。</p></div>';
+}
 function stationCard(s){
  const groups={};s.facilities.forEach(f=>{(groups[f.cat]=groups[f.cat]||[]).push(f)});
  let h='<h3 class="big">'+s.zh+'站</h3>'+s.lines.map(l=>'<span class="badge">'+(lineName[l]||l)+'</span>').join('')+liftWarn(s);
